@@ -58,6 +58,7 @@ public class ACR122UReader : MonoBehaviour
         if (loadKeyResp.ReturnCode != 0 ||
             loadKeyResp.RecvBuff[0] != 0x90 ||
             loadKeyResp.RecvBuff[1] != 0x00) {
+            cardConnected = false;
             throw new System.Exception("Load key failed");
         }
 
@@ -81,6 +82,7 @@ public class ACR122UReader : MonoBehaviour
         if (authResp.ReturnCode != 0 ||
             authResp.RecvBuff[0] != 0x90 ||
             authResp.RecvBuff[1] != 0x00) {
+            cardConnected = false;
             throw new System.Exception("Authentication failed");
         }
 
@@ -99,6 +101,7 @@ public class ACR122UReader : MonoBehaviour
         if (readResp.ReturnCode != 0 ||
             readResp.RecvBuff[16] != 0x90 ||
             readResp.RecvBuff[17] != 0x00) {
+            cardConnected = false;
             throw new System.Exception("Read failed");
         }
 
@@ -108,7 +111,11 @@ public class ACR122UReader : MonoBehaviour
         byte[] nonZeroBytes = blockData.Take(8).ToArray();
         string hex = BitConverter.ToString(nonZeroBytes);
 
-        cardValue = hex;
-        Debug.LogWarning(hex);
+        cardValue = new string(hex[..2] + hex[3..8] + hex[9..14] + hex[15..20] + hex[21..]);
+        //Debug.LogWarning(hex);
+        Debug.LogWarning(cardValue);
     }
 }
+
+// D5-42-15-64-04-ED-55-26
+// 01234567890123456789012
