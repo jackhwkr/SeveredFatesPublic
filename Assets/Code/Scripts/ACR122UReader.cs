@@ -1,7 +1,6 @@
-using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
 using Lando;
+using System;
+using UnityEngine;
 
 public class ACR122UReader : MonoBehaviour
 {
@@ -35,5 +34,68 @@ public class ACR122UReader : MonoBehaviour
 
         cardReader.CardConnected -= OnCardConnected;
         cardReader.CardDisconnected -= OnCardDisconnected;
+    }
+
+    private void READDATA(CardreaderEventArgs e) {
+        var loadKey = new byte[] {
+            0xFF, // CLA
+            0x82, // INS: Load Key
+            0x00, // P1: Volatile
+            0x00, // P2: Key Slot 0
+            0x06, // Lc
+            0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF
+        };
+
+        ApduResponse loadKeyResp = SendAPDU(e.Card, loadKey, 2);
+
+        if (loadKeyResp.ReturnCode != 0 ||
+            loadKeyResp.RecvBuff[0] != 0x90 ||
+            loadKeyResp.RecvBuff[1] != 0x00) {
+            throw new System.Exception("Load key failed");
+        }
+
+        //
+
+        var authenticate = new byte[] {
+            0xFF, // CLA
+            0x86, // INS: General Authenticate
+            0x00, // P1
+            0x00, // P2
+            0x05, // Lc
+            0x01, // Version
+            0x00, // Reserved
+            0x04, // Block Number (Sector 1 Block 0)
+            0x60, // Key A (61 = Key B)
+            0x00  // Key Slot
+        };
+
+        ApduResponse authResp = SendAPDU(e.Card, authenticate, 2);
+
+        if (authResp.ReturnCode != 0 ||
+            authResp.RecvBuff[0] != 0x90 ||
+            authResp.RecvBuff[1] != 0x00) {
+            throw new System.Exception("Authentication failed");
+        }
+
+        //
+
+        var readBlock = new byte[] {
+            0xFF, // CLA
+            0xB0, // INS: Read Binary
+            0x00, // P1
+            0x04, // P2: Block Number
+            0x10  // Le: 16 Bytes
+        };
+
+        ApduResponse readResp = SendAPDU(e.Card, readBlock, 18);
+
+        if (readResp.ReturnCode != 0 ||
+            readResp.RecvBuff[16] != 0x90 ||
+            readResp.RecvBuff[17] != 0x00) {
+            throw new System.Exception("Read failed");
+        }
+
+        byte[] blockData = new byte[16];
+        Array.Copy(readResp.RecvBuff, 0, blockData, 0, 16);
     }
 }
