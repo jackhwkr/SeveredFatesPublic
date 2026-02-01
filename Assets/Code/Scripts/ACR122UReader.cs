@@ -1,9 +1,13 @@
 using Lando;
+using Lando.LowLevel;
 using System;
+using System.Linq;
 using UnityEngine;
 
 public class ACR122UReader : MonoBehaviour
 {
+    public bool cardConnected;
+    public string cardValue;
     private Cardreader cardReader;
 
     // Start is called before the first frame update
@@ -20,10 +24,13 @@ public class ACR122UReader : MonoBehaviour
     private void OnCardConnected(object sender, CardreaderEventArgs e) {
         string cardId = e.Card.Id;
         Debug.Log($"ACR122U: Card connected with UID: {cardId}");
+        cardConnected = true;
+        ReadData(e);
     }
 
     private void OnCardDisconnected(object sender, CardreaderEventArgs e) {
         Debug.Log($"ACR122U: Card disconnected");
+        cardConnected = false;
     }
 
     private void OnDestroy() {
@@ -36,7 +43,7 @@ public class ACR122UReader : MonoBehaviour
         cardReader.CardDisconnected -= OnCardDisconnected;
     }
 
-    private void READDATA(CardreaderEventArgs e) {
+    private void ReadData(CardreaderEventArgs e) {
         var loadKey = new byte[] {
             0xFF, // CLA
             0x82, // INS: Load Key
@@ -46,7 +53,7 @@ public class ACR122UReader : MonoBehaviour
             0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF
         };
 
-        ApduResponse loadKeyResp = SendAPDU(e.Card, loadKey, 2);
+        var loadKeyResp = cardReader.LowlevelReader.TransmitApdu(e.Card.Card, loadKey, 2);
 
         if (loadKeyResp.ReturnCode != 0 ||
             loadKeyResp.RecvBuff[0] != 0x90 ||
@@ -69,7 +76,7 @@ public class ACR122UReader : MonoBehaviour
             0x00  // Key Slot
         };
 
-        ApduResponse authResp = SendAPDU(e.Card, authenticate, 2);
+        var authResp = cardReader.LowlevelReader.TransmitApdu(e.Card.Card, authenticate, 2);
 
         if (authResp.ReturnCode != 0 ||
             authResp.RecvBuff[0] != 0x90 ||
@@ -87,7 +94,7 @@ public class ACR122UReader : MonoBehaviour
             0x10  // Le: 16 Bytes
         };
 
-        ApduResponse readResp = SendAPDU(e.Card, readBlock, 18);
+        var readResp = cardReader.LowlevelReader.TransmitApdu(e.Card.Card, readBlock, 18);
 
         if (readResp.ReturnCode != 0 ||
             readResp.RecvBuff[16] != 0x90 ||
@@ -97,5 +104,11 @@ public class ACR122UReader : MonoBehaviour
 
         byte[] blockData = new byte[16];
         Array.Copy(readResp.RecvBuff, 0, blockData, 0, 16);
+
+        byte[] nonZeroBytes = blockData.Take(8).ToArray();
+        string hex = BitConverter.ToString(nonZeroBytes);
+
+        cardValue = hex;
+        Debug.LogWarning(hex);
     }
 }
